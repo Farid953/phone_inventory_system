@@ -1,0 +1,252 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Phone Inventory Management</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+      background: #f4f4f4;
+    }
+    h2 {
+      color: #333;
+    }
+    .section {
+      background: #fff;
+      padding: 20px;
+      margin-bottom: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    label {
+      display: block;
+      margin: 10px 0 5px;
+    }
+    input, select {
+      padding: 8px;
+      width: 100%;
+      box-sizing: border-box;
+      border-radius: 4px;
+      border: 1px solid #ccc;
+    }
+    button {
+      margin-top: 10px;
+      padding: 10px 15px;
+      background: #28a745;
+      border: none;
+      color: white;
+      cursor: pointer;
+      border-radius: 4px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+    th, td {
+      padding: 8px;
+      border: 1px solid #ccc;
+      text-align: center;
+    }
+    .warning {
+      color: red;
+    }
+  </style>
+</head>
+<body>
+
+<h2>Phone Inventory & Finance Manager</h2>
+
+<div class="section">
+  <h3>1. Initial Capital</h3>
+  <label for="capital">Set Starting Capital ($):</label>
+  <input type="number" id="capital" placeholder="Enter amount">
+  <button onclick="setCapital()">Set Capital</button>
+  <p><strong>Current Capital:</strong> $<span id="currentCapital">0</span></p>
+</div>
+
+<div class="section">
+  <h3>2. Buy Phone</h3>
+  <label>Phone Name:</label><input id="buyName">
+  <label>Serial:</label><input id="buySerial">
+  <label>Quantity:</label><input type="number" id="buyQty">
+  <label>Unit Price ($):</label><input type="number" id="buyPrice">
+  <button onclick="buyPhone()">Buy</button>
+  <p class="warning" id="buyWarning"></p>
+</div>
+
+<div class="section">
+  <h3>3. Sell Phone</h3>
+  <label>Phone Name:</label><select id="sellName"></select>
+  <label>Quantity:</label><input type="number" id="sellQty">
+  <label>Unit Selling Price ($):</label><input type="number" id="sellPrice">
+  <button onclick="sellPhone()">Sell</button>
+  <p class="warning" id="sellWarning"></p>
+</div>
+
+<div class="section">
+  <h3>4. Bardagi (Expense)</h3>
+  <label>Amount:</label><input type="number" id="expAmount">
+  <label>By Who:</label><input id="expBy">
+  <label>Why:</label><input id="expReason">
+  <label>Date:</label><input type="date" id="expDate">
+  <button onclick="addExpense()">Add Expense</button>
+</div>
+
+<div class="section">
+  <h3>5. Residagi (Income)</h3>
+  <label>Amount:</label><input type="number" id="incAmount">
+  <label>By Who:</label><input id="incBy">
+  <label>Why:</label><input id="incReason">
+  <label>Date:</label><input type="date" id="incDate">
+  <button onclick="addIncome()">Add Income</button>
+</div>
+
+<div class="section">
+  <h3>6. Phone Inventory</h3>
+  <table>
+    <thead>
+      <tr><th>Name</th><th>Serial</th><th>Quantity</th><th>Unit Price</th><th>Total</th></tr>
+    </thead>
+    <tbody id="inventoryTable"></tbody>
+  </table>
+</div>
+
+<div class="section">
+  <h3>7. Expense & Income History</h3>
+  <table>
+    <thead><tr><th>Type</th><th>Amount</th><th>By</th><th>Why</th><th>Date</th></tr></thead>
+    <tbody id="historyTable"></tbody>
+  </table>
+</div>
+
+<script>
+  let capital = 0;
+  let inventory = [];
+  let history = [];
+
+  function setCapital() {
+    capital = parseFloat(document.getElementById('capital').value);
+    updateCapital();
+  }
+
+  function updateCapital() {
+    document.getElementById('currentCapital').innerText = capital.toFixed(2);
+  }
+
+  function buyPhone() {
+    const name = document.getElementById('buyName').value;
+    const serial = document.getElementById('buySerial').value;
+    const qty = parseInt(document.getElementById('buyQty').value);
+    const price = parseFloat(document.getElementById('buyPrice').value);
+    const total = qty * price;
+    const warning = document.getElementById('buyWarning');
+    warning.textContent = "";
+
+    if (total > capital) {
+      warning.textContent = "Not enough capital!";
+      return;
+    }
+
+    capital -= total;
+    const found = inventory.find(p => p.name === name && p.serial === serial);
+    if (found) {
+      found.qty += qty;
+    } else {
+      inventory.push({name, serial, qty, price});
+    }
+
+    updateCapital();
+    updateInventory();
+    updateSellOptions();
+  }
+
+  function sellPhone() {
+    const name = document.getElementById('sellName').value;
+    const qty = parseInt(document.getElementById('sellQty').value);
+    const sellPrice = parseFloat(document.getElementById('sellPrice').value);
+    const warning = document.getElementById('sellWarning');
+    warning.textContent = "";
+
+    const item = inventory.find(p => p.name === name);
+    if (!item || item.qty < qty) {
+      warning.textContent = "Not enough phones in inventory.";
+      return;
+    }
+
+    item.qty -= qty;
+    if (item.qty === 0) {
+      inventory = inventory.filter(p => p.name !== name);
+    }
+
+    capital += qty * sellPrice;
+    updateCapital();
+    updateInventory();
+    updateSellOptions();
+  }
+
+  function updateInventory() {
+    const table = document.getElementById('inventoryTable');
+    table.innerHTML = "";
+    inventory.forEach(p => {
+      table.innerHTML += `<tr>
+        <td>${p.name}</td>
+        <td>${p.serial}</td>
+        <td>${p.qty}</td>
+        <td>$${p.price}</td>
+        <td>$${(p.qty * p.price).toFixed(2)}</td>
+      </tr>`;
+    });
+  }
+
+  function updateSellOptions() {
+    const sel = document.getElementById('sellName');
+    sel.innerHTML = "";
+    inventory.forEach(p => {
+      sel.innerHTML += `<option value="${p.name}">${p.name}</option>`;
+    });
+  }
+
+  function addExpense() {
+    const amount = parseFloat(document.getElementById('expAmount').value);
+    const by = document.getElementById('expBy').value;
+    const why = document.getElementById('expReason').value;
+    const date = document.getElementById('expDate').value;
+
+    capital -= amount;
+    history.push({type: "Expense", amount, by, why, date});
+    updateCapital();
+    updateHistory();
+  }
+
+  function addIncome() {
+    const amount = parseFloat(document.getElementById('incAmount').value);
+    const by = document.getElementById('incBy').value;
+    const why = document.getElementById('incReason').value;
+    const date = document.getElementById('incDate').value;
+
+    capital += amount;
+    history.push({type: "Income", amount, by, why, date});
+    updateCapital();
+    updateHistory();
+  }
+
+  function updateHistory() {
+    const table = document.getElementById('historyTable');
+    table.innerHTML = "";
+    history.forEach(e => {
+      table.innerHTML += `<tr>
+        <td>${e.type}</td>
+        <td>$${e.amount}</td>
+        <td>${e.by}</td>
+        <td>${e.why}</td>
+        <td>${e.date}</td>
+      </tr>`;
+    });
+  }
+</script>
+
+</body>
+</html>
